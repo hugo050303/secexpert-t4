@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Sistema Experto — Seguridad Informática</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="kb.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:        #0f1117;
+    --panel:     #181c27;
+    --surface:   #1e2333;
+    --surface2:  #252a3a;
+    --border:    rgba(255,255,255,0.07);
+    --border2:   rgba(255,255,255,0.13);
+    --sky:       #38bdf8;
+    --sky2:      #7dd3fc;
+    --text:      #e2e8f0;
+    --muted:     #64748b;
+    --muted2:    #94a3b8;
+  }
+
+  /* ── Category accent colors ── */
+  --cat-red:  #1a1f2e;
+  --cat-os:   #1a1f2e;
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+
+  /* Subtle grid background */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image:
+      linear-gradient(rgba(56,189,248,0.018) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(56,189,248,0.018) 1px, transparent 1px);
+    background-size: 52px 52px;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 99px; }
+
+  /* ══════════════════════════════════════════
+     SEARCH COMPONENT
+  ══════════════════════════════════════════ */
+  .search-wrap {
+    position: relative;
+  }
+  .search-input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    padding: 10px 14px 10px 38px;
+    font-size: .8rem;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    transition: border-color .2s, background .2s;
+    outline: none;
+  }
+  .search-input:focus {
+    border-color: rgba(56,189,248,.45);
+    background: var(--surface);
+    box-shadow: 0 0 0 3px rgba(56,189,248,.08);
+  }
+  .search-input::placeholder { color: var(--muted); }
+  .search-icon {
+    position: absolute; left: 11px; top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted); pointer-events: none;
+    width: 16px; height: 16px;
+  }
+  .search-clear {
+    position: absolute; right: 10px; top: 50%;
+    transform: translateY(-50%);
+    background: var(--surface2); border: none;
+    color: var(--muted); cursor: pointer;
+    width: 18px; height: 18px; border-radius: 50%;
+    display: none; align-items: center; justify-content: center;
+    font-size: .65rem; transition: all .15s;
+  }
+  .search-clear:hover { background: rgba(239,68,68,.2); color: #f87171; }
+  .search-clear.visible { display: flex; }
+
+  /* ══════════════════════════════════════════
+     CATEGORY TABS (horizontal scroll)
+  ══════════════════════════════════════════ */
+  .cat-tabs {
+    display: flex; gap: 6px;
+    overflow-x: auto; padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .cat-tabs::-webkit-scrollbar { display: none; }
+  .cat-tab {
+    display: flex; align-items: center; gap: 5px;
+    padding: 5px 11px; border-radius: 99px; border: 1px solid var(--border2);
+    background: var(--surface2); color: var(--muted2);
+    font-size: .7rem; font-weight: 600; cursor: pointer;
+    white-space: nowrap; transition: all .15s; flex-shrink: 0;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .cat-tab:hover { border-color: var(--sky); color: var(--sky2); }
+  .cat-tab.active {
+    background: rgba(56,189,248,.12);
+    border-color: rgba(56,189,248,.4);
+    color: var(--sky);
+  }
+  .cat-tab .count {
+    background: rgba(255,255,255,.08);
+    border-radius: 99px; padding: 1px 6px; font-size: .62rem;
+  }
+  .cat-tab.active .count {
+    background: rgba(56,189,248,.2); color: var(--sky2);
+  }
+
+  /* ══════════════════════════════════════════
+     SYMPTOM CHIPS — el corazón del rediseño
+  ══════════════════════════════════════════ */
+  .sym-grid {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    padding: 12px;
+  }
+
+  .sym-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 11px; border-radius: 8px;
+    border: 1px solid var(--border2);
+    background: var(--surface2);
+    color: var(--muted2); font-size: .7rem;
+    font-family: 'JetBrains Mono', monospace;
+    cursor: pointer; user-select: none;
+    transition: all .18s; line-height: 1.2;
+  }
+  .sym-chip:hover {
+    border-color: rgba(56,189,248,.3);
+    background: rgba(56,189,248,.06);
+    color: var(--sky2);
+    transform: translateY(-1px);
+  }
+  .sym-chip.selected {
+    background: rgba(56,189,248,.14);
+    border-color: rgba(56,189,248,.5);
+    color: #e0f2fe;
+    box-shadow: 0 0 0 1px rgba(56,189,248,.2);
+  }
+  .sym-chip .chip-dot {
+    width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
+    background: var(--muted); transition: all .18s;
+  }
+  .sym-chip.selected .chip-dot {
+    background: var(--sky);
+    box-shadow: 0 0 5px var(--sky);
+  }
+  /* Category accent colors on chips */
+  .sym-chip[data-cat="Red / Tráfico"].selected      { background: rgba(239,68,68,.1);   border-color: rgba(239,68,68,.4);   color: #fca5a5; }
+  .sym-chip[data-cat="Red / Tráfico"].selected .chip-dot { background: #f87171; box-shadow: 0 0 5px #f87171; }
+  .sym-chip[data-cat="Sistema Operativo"].selected  { background: rgba(251,146,60,.1);  border-color: rgba(251,146,60,.4);  color: #fdba74; }
+  .sym-chip[data-cat="Sistema Operativo"].selected .chip-dot { background: #fb923c; box-shadow: 0 0 5px #fb923c; }
+  .sym-chip[data-cat="Autenticación"].selected      { background: rgba(167,139,250,.1); border-color: rgba(167,139,250,.4); color: #c4b5fd; }
+  .sym-chip[data-cat="Autenticación"].selected .chip-dot { background: #a78bfa; box-shadow: 0 0 5px #a78bfa; }
+  .sym-chip[data-cat="Web / Aplicación"].selected   { background: rgba(52,211,153,.1);  border-color: rgba(52,211,153,.4);  color: #6ee7b7; }
+  .sym-chip[data-cat="Web / Aplicación"].selected .chip-dot { background: #34d399; box-shadow: 0 0 5px #34d399; }
+  .sym-chip[data-cat="Datos / Almacenamiento"].selected { background: rgba(251,191,36,.1); border-color: rgba(251,191,36,.4); color: #fde68a; }
+  .sym-chip[data-cat="Datos / Almacenamiento"].selected .chip-dot { background: #fbbf24; box-shadow: 0 0 5px #fbbf24; }
+  .sym-chip[data-cat="Correo Electrónico"].selected { background: rgba(244,114,182,.1); border-color: rgba(244,114,182,.4); color: #f9a8d4; }
+  .sym-chip[data-cat="Correo Electrónico"].selected .chip-dot { background: #f472b6; box-shadow: 0 0 5px #f472b6; }
+
+  /* Search highlight */
+  .sym-chip mark {
+    background: rgba(251,191,36,.25); color: #fde68a;
+    border-radius: 2px; padding: 0 1px;
+  }
+
+  /* No results */
+  .no-results {
+    width: 100%; padding: 28px 12px; text-align: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: .72rem; color: var(--muted);
+  }
+
+  /* ══════════════════════════════════════════
+     CATEGORY ICONS (SVG inline via JS)
+  ══════════════════════════════════════════ */
+  .cat-icon { width: 12px; height: 12px; flex-shrink: 0; }
+
+  /* ══════════════════════════════════════════
+     SELECTED SUMMARY BAR
+  ══════════════════════════════════════════ */
+  .selected-bar {
+    display: flex; flex-wrap: wrap; gap: 4px;
+    padding: 8px 12px; min-height: 42px;
+    border-top: 1px solid var(--border);
+    align-items: center;
+  }
+  .sel-tag {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 8px; border-radius: 99px; font-size: .62rem;
+    font-family: 'JetBrains Mono', monospace;
+    background: rgba(56,189,248,.1);
+    border: 1px solid rgba(56,189,248,.25);
+    color: var(--sky2); cursor: pointer;
+    transition: all .15s;
+  }
+  .sel-tag:hover { background: rgba(239,68,68,.15); border-color: rgba(239,68,68,.3); color: #f87171; }
+  .sel-tag .x { font-size: .55rem; opacity: .7; }
+  .sel-empty { font-size: .68rem; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+
+  /* ══════════════════════════════════════════
+     QUICK SCENARIOS
+  ══════════════════════════════════════════ */
+  .scenario-btn {
+    display: flex; align-items: center; gap: 6px;
+    padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border2);
+    background: var(--surface2); cursor: pointer; transition: all .2s;
+    font-size: .72rem; font-family: 'JetBrains Mono', monospace;
+    color: var(--muted2); width: 100%;
+  }
+  .scenario-btn:hover { border-color: var(--border2); background: var(--surface); color: var(--text); transform: translateX(2px); }
+  .scenario-btn .s-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .scenario-btn .s-count { margin-left: auto; opacity: .5; font-size: .62rem; }
+
+  /* ══════════════════════════════════════════
+     TABS + RESULTS (sin cambios mayores)
+  ══════════════════════════════════════════ */
+  .tab-btn {
+    padding: 7px 16px; border-radius: 8px; font-size: .76rem;
+    font-weight: 600; cursor: pointer; transition: all .2s;
+    border: 1px solid transparent; color: var(--muted);
+    background: transparent; font-family: 'Syne', sans-serif;
+  }
+  .tab-btn.active { background: rgba(56,189,248,.12); border-color: rgba(56,189,248,.3); color: var(--sky); }
+  .tab-btn:not(.active):hover { color: var(--text); }
+
+  .sev-critico { color: #f87171; }
+  .sev-alto    { color: #fbbf24; }
+  .sev-medio   { color: #34d399; }
+  .sev-bajo    { color: #94a3b8; }
+  .bg-sev-critico { background: rgba(239,68,68,.1);  border-color: rgba(239,68,68,.3); }
+  .bg-sev-alto    { background: rgba(245,158,11,.09); border-color: rgba(245,158,11,.3); }
+  .bg-sev-medio   { background: rgba(52,211,153,.08); border-color: rgba(52,211,153,.25); }
+  .bg-sev-bajo    { background: rgba(148,163,184,.07);border-color: rgba(148,163,184,.2); }
+
+  .cbar { height: 3px; border-radius: 2px; background: rgba(255,255,255,.07); overflow: hidden; }
+  .cfill { height: 100%; border-radius: 2px; transition: width .9s cubic-bezier(.25,.46,.45,.94); }
+  .cf-critico { background: linear-gradient(90deg,#ef4444,#f87171); }
+  .cf-alto    { background: linear-gradient(90deg,#d97706,#fbbf24); }
+  .cf-medio   { background: linear-gradient(90deg,#059669,#34d399); }
+  .cf-bajo    { background: linear-gradient(90deg,#475569,#94a3b8); }
+
+  .tree-node { display:flex;align-items:flex-start;gap:8px;margin:3px 0;padding:4px 8px;border-radius:5px;font-size:.7rem;transition:background .15s; }
+  .tree-node:hover { background:rgba(255,255,255,.03); }
+  .tree-sym-ok { color:#34d399; } .tree-sym-no { color:#334155; }
+  .tree-sym-dot { margin-top:4px;width:7px;height:7px;border-radius:50%;flex-shrink:0; }
+  .dot-ok { background:#34d399;box-shadow:0 0 5px #34d399; } .dot-no { background:#253040; }
+
+  .kc-card { border:1px solid rgba(251,113,133,.25);background:rgba(239,68,68,.07);border-radius:10px;padding:14px;transition:all .2s; }
+  .kc-card:hover { border-color:rgba(251,113,133,.45);background:rgba(239,68,68,.12); }
+
+  .prolog-code { background:#0a1120;border:1px solid rgba(56,189,248,.12);border-radius:8px;padding:14px 16px;font-family:'JetBrains Mono',monospace;font-size:.71rem;line-height:1.9;overflow-x:auto;white-space:pre; }
+  .pl-comment { color:#374e6e; } .pl-atom { color:#7dd3fc; } .pl-op { color:#94a3b8; } .pl-sym { color:#34d399; } .pl-head { color:#f472b6;font-weight:600; }
+
+  @keyframes scan { 0%{top:-1px} 100%{top:100%} }
+  .scan-line { position:absolute;left:0;right:0;height:1px;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(56,189,248,.3),transparent);animation:scan 6s linear infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+  .pulse { animation:pulse 2s ease-in-out infinite; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+  .fade-up { animation:fadeUp .35s ease both; }
+
+  .sec-divider { display:flex;align-items:center;gap:12px;margin-bottom:14px; }
+  .sec-divider span { font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-family:'JetBrains Mono',monospace;white-space:nowrap; }
+  .sec-divider::before,.sec-divider::after { content:'';flex:1;height:1px;background:linear-gradient(to right,transparent,rgba(56,189,248,.12),transparent); }
+
+  .empty-state { display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:52px 20px;color:var(--muted);text-align:center; }
+
+  .result-card { border-radius:10px;border:1px solid;padding:14px 16px;transition:transform .15s,box-shadow .15s;cursor:pointer; }
+  .result-card:hover { transform:translateY(-2px);box-shadow:0 4px 20px rgba(0,0,0,.3); }
+</style>
+</head>
+<body class="relative">
+<div class="relative z-10 flex flex-col min-h-screen">
+
+  <!-- ══ NAVBAR ══ -->
+  <nav class="sticky top-0 z-40 border-b border-white/[0.06] backdrop-blur-xl" style="background:rgba(15,17,23,0.85)">
+    <div class="max-w-7xl mx-auto px-5 py-3 flex items-center gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.25)">
+          <svg class="w-4 h-4" style="color:#38bdf8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+        </div>
+        <div>
+          <div class="font-bold text-white text-sm leading-tight">SecExpert <span style="color:#38bdf8">·</span> Prolog</div>
+          <div class="mono text-[10px]" style="color:#475569">Sistema Experto de Seguridad Informática</div>
+        </div>
+      </div>
+      <div class="ml-auto flex items-center gap-3">
+        <div id="nav-stats" class="mono text-xs hidden md:block" style="color:#475569"></div>
+        <div id="symptom-counter" class="mono text-xs px-3 py-1 rounded-full" style="background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.2);color:#38bdf8">0 síntomas</div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ══ LAYOUT ══ -->
+  <div class="flex-1 max-w-7xl mx-auto w-full px-4 py-5 grid grid-cols-1 lg:grid-cols-[400px_1fr] gap-5">
+
+    <!-- ════════════════════════════════
+         PANEL IZQUIERDO
+    ════════════════════════════════ -->
+    <aside class="flex flex-col gap-3">
+
+      <!-- Header con buscador -->
+      <div class="rounded-xl relative overflow-hidden" style="background:var(--panel);border:1px solid var(--border2)">
+        <div class="scan-line"></div>
+        <div class="p-4">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <div class="font-bold text-white text-sm">Síntomas detectados</div>
+              <div class="mono text-[10px] mt-0.5" style="color:#475569">Selecciona para activar el diagnóstico</div>
+            </div>
+            <button onclick="clearAll()" class="mono text-[10px] px-2.5 py-1 rounded-lg transition-all" style="color:#475569;border:1px solid var(--border2)" onmouseover="this.style.color='#f87171';this.style.borderColor='rgba(239,68,68,.3)'" onmouseout="this.style.color='#475569';this.style.borderColor='var(--border2)'">limpiar</button>
+          </div>
+
+          <!-- BUSCADOR PROMINENTE -->
+          <div class="search-wrap mb-3">
+            <svg class="search-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input id="sym-search" type="text" class="search-input" placeholder="Buscar síntoma por nombre o tipo..."
+              oninput="handleSearch(this.value)"/>
+            <button class="search-clear" id="search-clear" onclick="clearSearch()">✕</button>
+          </div>
+
+          <!-- CATEGORY TABS -->
+          <div class="cat-tabs" id="cat-tabs">
+            <button class="cat-tab active" data-cat="all" onclick="selectCat('all')">
+              <span>Todos</span>
+              <span class="count" id="count-all">44</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- CHIPS DE SÍNTOMAS -->
+        <div id="sym-grid" class="sym-grid" style="max-height:320px;overflow-y:auto;border-top:1px solid var(--border)">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- SELECTED SUMMARY -->
+        <div class="selected-bar" id="selected-bar">
+          <span class="sel-empty" id="sel-empty">Ningún síntoma seleccionado</span>
+        </div>
+      </div>
+
+      <!-- Escenarios rápidos -->
+      <div class="rounded-xl p-4" style="background:var(--panel);border:1px solid var(--border2)">
+        <div class="mono text-[10px] uppercase tracking-widest mb-3" style="color:#475569">Escenarios rápidos de prueba</div>
+        <div class="space-y-1.5">
+          <button class="scenario-btn" onclick="loadScenario('ransomware')">
+            <span class="s-dot" style="background:#f87171;box-shadow:0 0 6px #f87171"></span>
+            <span>Ransomware activo + C2</span>
+            <span class="s-count">6 síntomas</span>
+          </button>
+          <button class="scenario-btn" onclick="loadScenario('apt')">
+            <span class="s-dot" style="background:#fb923c;box-shadow:0 0 6px #fb923c"></span>
+            <span>APT Kill Chain completa</span>
+            <span class="s-count">9 síntomas</span>
+          </button>
+          <button class="scenario-btn" onclick="loadScenario('webattack')">
+            <span class="s-dot" style="background:#34d399;box-shadow:0 0 6px #34d399"></span>
+            <span>Ataque Web (SQLi + XSS + LFI)</span>
+            <span class="s-count">6 síntomas</span>
+          </button>
+          <button class="scenario-btn" onclick="loadScenario('phishing')">
+            <span class="s-dot" style="background:#a78bfa;box-shadow:0 0 6px #a78bfa"></span>
+            <span>Phishing + Suplantación</span>
+            <span class="s-count">4 síntomas</span>
+          </button>
+          <button class="scenario-btn" onclick="loadScenario('bruteforce')">
+            <span class="s-dot" style="background:#38bdf8;box-shadow:0 0 6px #38bdf8"></span>
+            <span>Fuerza bruta + Acceso no aut.</span>
+            <span class="s-count">4 síntomas</span>
+          </button>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- ════════════════════════════════
+         PANEL DERECHO
+    ════════════════════════════════ -->
+    <main class="flex flex-col gap-4">
+
+      <!-- Tabs -->
+      <div class="rounded-xl p-2.5 flex gap-1.5 items-center" style="background:var(--panel);border:1px solid var(--border2)">
+        <button class="tab-btn active" id="tab-diag"   onclick="switchTab('diag')">Diagnóstico</button>
+        <button class="tab-btn"        id="tab-tree"   onclick="switchTab('tree')">Árbol de inferencia</button>
+        <button class="tab-btn"        id="tab-chain"  onclick="switchTab('chain')">Kill Chains</button>
+        <button class="tab-btn"        id="tab-prolog" onclick="switchTab('prolog')">Vista Prolog</button>
+        <div class="ml-auto flex items-center gap-2 pr-1">
+          <div id="status-dot" class="w-2 h-2 rounded-full" style="background:#334155"></div>
+          <span id="status-txt" class="mono text-xs" style="color:#475569">En espera</span>
+        </div>
+      </div>
+
+      <!-- Panels -->
+      <div id="panel-diag">
+        <div id="diag-content">
+          <div class="empty-state rounded-xl" style="background:var(--panel);border:1px solid var(--border2);min-height:420px">
+            <svg class="w-14 h-14" style="color:#1e2b3a" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <div class="font-semibold" style="color:#334155">Selecciona síntomas o carga un escenario</div>
+            <div class="mono text-xs" style="color:#253040">El motor de inferencia Prolog evaluará las reglas en tiempo real</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="panel-tree" class="hidden">
+        <div id="tree-content" class="rounded-xl p-5" style="background:var(--panel);border:1px solid var(--border2);min-height:420px">
+          <div class="empty-state">
+            <svg class="w-14 h-14" style="color:#1e2b3a" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 7h18M3 12h18M3 17h18"/></svg>
+            <div class="font-semibold" style="color:#334155">El árbol aparece cuando hay diagnósticos activos</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="panel-chain" class="hidden">
+        <div id="chain-content" class="rounded-xl p-5" style="background:var(--panel);border:1px solid var(--border2);min-height:420px">
+          <div class="empty-state">
+            <svg class="w-14 h-14" style="color:#1e2b3a" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            <div class="font-semibold" style="color:#334155">Sin cadenas de ataque detectadas</div>
+            <div class="mono text-xs" style="color:#253040">Activa múltiples síntomas para detectar kill chains</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="panel-prolog" class="hidden">
+        <div id="prolog-content" class="rounded-xl p-5" style="background:var(--panel);border:1px solid var(--border2);min-height:420px">
+          <div class="empty-state">
+            <svg class="w-14 h-14" style="color:#1e2b3a" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
+            <div class="font-semibold" style="color:#334155">El código Prolog se genera aquí</div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <footer class="border-t py-3 px-4" style="border-color:rgba(255,255,255,.05)">
+    <div class="max-w-7xl mx-auto flex items-center justify-between">
+      <div class="mono text-xs" style="color:#2a3a52">T4 · Representación del Conocimiento · 19-Mayo-2026 · Inteligencia Artificial</div>
+      <div class="mono text-xs" id="footer-stats" style="color:#2a3a52"></div>
+    </div>
+  </footer>
+
+</div>
+
+<!-- ══════════════════════════════════════════
+     JAVASCRIPT
+══════════════════════════════════════════ -->
+<script>
+// ── Estado ─────────────────────────────────────────────
+let selected   = new Set();
+let currentCat = 'all';
+let searchQ    = '';
+
+// ── Colores por categoría ──────────────────────────────
+const CAT_META = {
+  'Red / Tráfico':         { color:'#f87171', icon:'🌐' },
+  'Sistema Operativo':     { color:'#fb923c', icon:'🖥️' },
+  'Autenticación':         { color:'#a78bfa', icon:'🔐' },
+  'Web / Aplicación':      { color:'#34d399', icon:'🕸️' },
+  'Datos / Almacenamiento':{ color:'#fbbf24', icon:'💾' },
+  'Correo Electrónico':    { color:'#f472b6', icon:'✉️' },
+};
+
+// ── Escenarios ─────────────────────────────────────────
+const SCENARIOS = {
+  ransomware:  ['archivos_cifrados_extension_desconocida','nota_rescate_detectada','backup_eliminado_sin_autorizacion','trafico_inusual_saliente','conexion_activa_ip_blacklist','dns_queries_anormales'],
+  apt:         ['escaneo_de_puertos_detectado','conexiones_multiples_puerto_desconocido','multiples_intentos_login_fallidos','escalacion_de_privilegios_detectada','modificacion_de_sudoers','cron_jobs_no_autorizados','servicios_desconocidos_activos','cuentas_de_usuario_nuevas_no_autorizadas','logs_del_sistema_borrados'],
+  webattack:   ['errores_sql_en_logs','parametros_url_con_codigo_sql','payloads_xss_en_formularios','respuesta_http_500_masiva','path_traversal_en_peticiones','subida_archivos_ejecutables_no_autorizada'],
+  phishing:    ['correo_con_adjunto_ejecutable_recibido','enlace_phishing_en_correo_interno','dominio_remitente_suplantado','correo_enviado_masivamente_sin_autorizacion'],
+  bruteforce:  ['multiples_intentos_login_fallidos','conexiones_multiples_puerto_desconocido','login_exitoso_horario_inusual','login_desde_ip_extranjera'],
+};
+
+// ── Motor de inferencia ────────────────────────────────
+function runInference(symptoms) {
+  const results = []; const seen = new Set();
+  KB.reglas.forEach(rule => {
+    if (rule.body.every(s => symptoms.has(s)) && !seen.has(rule.head)) {
+      seen.add(rule.head);
+      const a = KB.amenazas.find(x => x.id === rule.head);
+      if (a) results.push({ ...a, matched_rule: rule.id, matched_body: rule.body });
+    }
+  });
+  const sevO = { critico:0, alto:1, medio:2, bajo:3 };
+  return results.sort((a,b) => sevO[a.severidad]-sevO[b.severidad] || b.certeza-a.certeza);
+}
+
+function detectKillChains(results) {
+  const ds = new Set(results.map(r => r.id));
+  return KB.kill_chains.filter(kc => kc.reqs.every(r => ds.has(r)));
+}
+
+// ── Highlight match ────────────────────────────────────
+function highlight(text, q) {
+  if (!q) return text;
+  const re = new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`, 'gi');
+  return text.replace(re, '<mark>$1</mark>');
+}
+
+// ── Render category tabs ───────────────────────────────
+function renderCatTabs() {
+  const container = document.getElementById('cat-tabs');
+  let html = `<button class="cat-tab ${currentCat==='all'?'active':''}" data-cat="all" onclick="selectCat('all')">
+    <span>Todos</span><span class="count" id="count-all">${KB.sintomas.length}</span>
+  </button>`;
+  KB.categorias.forEach(cat => {
+    const meta = CAT_META[cat] || { color:'#94a3b8', icon:'·' };
+    const count = KB.sintomas.filter(s => s.categoria === cat).length;
+    const selInCat = KB.sintomas.filter(s => s.categoria === cat && selected.has(s.id)).length;
+    html += `<button class="cat-tab ${currentCat===cat?'active':''}" data-cat="${cat}" onclick="selectCat('${cat}')">
+      <span>${meta.icon}</span>
+      <span>${cat.split(' /')[0]}</span>
+      <span class="count">${selInCat>0?`<span style="color:${meta.color}">${selInCat}/</span>`:''}${count}</span>
+    </button>`;
+  });
+  container.innerHTML = html;
+}
+
+// ── Render symptom chips ───────────────────────────────
+function renderChips() {
+  const container = document.getElementById('sym-grid');
+  let syms = KB.sintomas;
+
+  // Filter by category
+  if (currentCat !== 'all') syms = syms.filter(s => s.categoria === currentCat);
+
+  // Filter by search
+  if (searchQ) {
+    const q = searchQ.toLowerCase();
+    syms = syms.filter(s => s.label.toLowerCase().includes(q) || s.id.includes(q));
+  }
+
+  if (!syms.length) {
+    container.innerHTML = `<div class="no-results">
+      <div style="font-size:1.5rem;margin-bottom:6px">🔍</div>
+      Sin resultados para "<strong>${searchQ}</strong>"
+    </div>`;
+    return;
+  }
+
+  const q = searchQ;
+  container.innerHTML = syms.map(s => {
+    const isSel = selected.has(s.id);
+    const lbl = highlight(s.label, q);
+    return `<div class="sym-chip ${isSel?'selected':''}" data-cat="${s.categoria}" onclick="toggleChip('${s.id}')">
+      <span class="chip-dot"></span>
+      <span>${lbl}</span>
+    </div>`;
+  }).join('');
+}
+
+// ── Render selected bar ────────────────────────────────
+function renderSelectedBar() {
+  const bar   = document.getElementById('selected-bar');
+  const empty = document.getElementById('sel-empty');
+  if (selected.size === 0) {
+    bar.innerHTML = '<span class="sel-empty" id="sel-empty">Ningún síntoma seleccionado</span>';
+    return;
+  }
+  let html = '';
+  selected.forEach(id => {
+    const s = KB.sintomas.find(x => x.id === id);
+    const cat = s ? s.categoria : '';
+    const meta = CAT_META[cat] || { color:'#38bdf8' };
+    html += `<span class="sel-tag" onclick="toggleChip('${id}')" title="Click para quitar: ${s?s.label:id}" style="border-color:${meta.color}33;color:${meta.color}">
+      ${s ? s.label.split(' ').slice(0,3).join(' ')+(s.label.split(' ').length>3?'…':'') : id}
+      <span class="x">✕</span>
+    </span>`;
+  });
+  bar.innerHTML = html;
+}
+
+// ── Render: diagnóstico ────────────────────────────────
+function renderDiag(results) {
+  const el = document.getElementById('diag-content');
+  if (!results.length) {
+    el.innerHTML = `<div class="empty-state rounded-xl fade-up" style="background:var(--panel);border:1px solid var(--border2);min-height:420px">
+      <svg class="w-14 h-14" style="color:#1e2b3a" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      <div class="font-semibold" style="color:#334155">Sin coincidencias con las reglas Prolog</div>
+      <div class="mono text-xs" style="color:#253040">Agrega más síntomas o prueba un escenario rápido</div>
+    </div>`; return;
+  }
+  const sevLabels = { critico:'CRÍTICO', alto:'ALTO', medio:'MEDIO', bajo:'BAJO' };
+  const groups = {};
+  results.forEach(r => { if (!groups[r.severidad]) groups[r.severidad]=[]; groups[r.severidad].push(r); });
+  let html = '<div class="space-y-5 fade-up">';
+  ['critico','alto','medio','bajo'].forEach(sev => {
+    if (!groups[sev]) return;
+    html += `<div>
+      <div class="sec-divider"><span class="sev-${sev}">${sevLabels[sev]} — ${groups[sev].length} amenaza${groups[sev].length>1?'s':''}</span></div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">`;
+    groups[sev].forEach(r => {
+      const pct = Math.round(r.certeza*100);
+      html += `<div class="result-card bg-sev-${sev}">
+        <div class="flex items-start justify-between gap-2 mb-2">
+          <div>
+            <div class="font-bold text-white text-sm leading-tight">${r.label}</div>
+            <div class="mono text-[10px] mt-0.5" style="color:#475569">${r.matched_rule} · ${r.matched_body.length} condiciones</div>
+          </div>
+          <div class="mono text-xl font-bold sev-${sev} shrink-0 leading-none">${pct}%</div>
+        </div>
+        <div class="cbar mb-3"><div class="cfill cf-${sev}" style="width:0%" data-w="${pct}%"></div></div>
+        <div class="mono text-[.68rem] leading-relaxed mb-2" style="color:#94a3b8">${r.mitigacion}</div>
+        <div class="flex flex-wrap gap-1">
+          ${r.matched_body.map(s => {
+            const sym = KB.sintomas.find(x => x.id===s);
+            const cat = sym ? sym.categoria : '';
+            const meta = CAT_META[cat] || { color:'#475569' };
+            return `<span class="mono text-[.6rem] px-1.5 py-0.5 rounded" style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);color:${meta.color}">${sym?sym.label:s}</span>`;
+          }).join('')}
+        </div>
+      </div>`;
+    });
+    html += '</div></div>';
+  });
+  html += '</div>';
+  el.innerHTML = html;
+  setTimeout(() => el.querySelectorAll('.cfill').forEach(b => b.style.width = b.dataset.w), 80);
+}
+
+// ── Render: árbol ──────────────────────────────────────
+function renderTree(results) {
+  const el = document.getElementById('tree-content');
+  if (!results.length) { el.innerHTML = `<div class="empty-state h-full"><svg class="w-14 h-14" style="color:#1e2b3a" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 7h18M3 12h18M3 17h18"/></svg><div class="font-semibold" style="color:#334155">Sin diagnósticos activos</div></div>`; return; }
+  let html = '<div class="space-y-4 fade-up">';
+  results.forEach(r => {
+    const pct = Math.round(r.certeza*100);
+    const allOk = r.matched_body.every(s => selected.has(s));
+    const allRules = KB.reglas.filter(x => x.head === r.id);
+    html += `<div class="rounded-xl overflow-hidden" style="border:1px solid rgba(56,189,248,.1)">
+      <div class="px-4 py-3 flex items-center justify-between gap-3" style="background:#0a1120;border-bottom:1px solid rgba(56,189,248,.08)">
+        <div class="flex items-center gap-3">
+          <div class="w-2 h-2 rounded-full ${allOk?'pulse':''}\" style="background:${allOk?'#34d399':'#253040'}"></div>
+          <span class="font-bold text-white text-sm">${r.label}</span>
+          <span class="mono text-[10px]" style="color:#334155">${r.matched_rule}</span>
+        </div>
+        <span class="mono text-sm font-bold sev-${r.severidad}">${pct}%</span>
+      </div>
+      <div class="px-4 py-3" style="background:rgba(10,17,32,.5)">
+        <div class="mono text-[10px] mb-2" style="color:#334155">diagnostico(${r.id}) :-</div>
+        <div class="ml-4 space-y-0.5">`;
+    allRules.forEach((rule, ri) => {
+      if (ri > 0) html += `<div class="mono text-[10px] my-2" style="color:#253040">% alternativa — ${rule.id}</div>`;
+      rule.body.forEach((s,i) => {
+        const ok  = selected.has(s);
+        const sym = KB.sintomas.find(x => x.id===s);
+        html += `<div class="tree-node">
+          <div class="tree-sym-dot ${ok?'dot-ok':'dot-no'}"></div>
+          <div class="flex-1 mono" style="font-size:.7rem">
+            <span class="${ok?'tree-sym-ok':'tree-sym-no'}">sintoma(${s})</span>
+            <span style="color:#253040">${i<rule.body.length-1?',':'.'}</span>
+          </div>
+          <span class="mono text-[.6rem]" style="color:${ok?'#34d399':'#253040'}">${ok?'✓ presente':'✗ ausente'}</span>
+        </div>`;
+      });
+    });
+    html += `</div>
+        <div class="mt-3 pt-3" style="border-top:1px solid rgba(56,189,248,.06)">
+          <div class="mono text-[10px] mb-1 uppercase tracking-wider" style="color:rgba(56,189,248,.5)">Mitigación</div>
+          <div class="mono leading-relaxed" style="font-size:.68rem;color:#94a3b8">${r.mitigacion}</div>
+        </div>
+      </div></div>`;
+  });
+  html += '</div>';
+  el.innerHTML = html;
+}
+
+// ── Render: kill chains ────────────────────────────────
+function renderKillChains(results) {
+  const chains = detectKillChains(results);
+  const diagSet = new Set(results.map(r => r.id));
+  const el = document.getElementById('chain-content');
+  let html = '<div class="space-y-4 fade-up">';
+  if (chains.length) {
+    html += `<div class="sec-divider"><span style="color:#f87171">⚠ Kill chains detectadas — ${chains.length}</span></div>`;
+    chains.forEach(kc => {
+      html += `<div class="kc-card">
+        <div class="flex items-center gap-2 mb-3">
+          <div class="w-2 h-2 rounded-full pulse" style="background:#f87171"></div>
+          <span class="font-bold" style="color:#fca5a5">${kc.label}</span>
+          <span class="mono text-[10px] ml-auto px-2 py-0.5 rounded" style="background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.3);color:#f87171">ACTIVA</span>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">`;
+      kc.reqs.forEach((req,i) => {
+        const a = KB.amenazas.find(x => x.id===req);
+        html += `<span class="mono text-[.68rem] px-2 py-1 rounded" style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.25);color:#fca5a5">${a?a.label:req}</span>`;
+        if (i<kc.reqs.length-1) html += `<span style="color:#7f1d1d">→</span>`;
+      });
+      html += `</div></div>`;
+    });
+  }
+  html += `<div class="sec-divider mt-2"><span>Estado de todas las kill chains</span></div>`;
+  KB.kill_chains.forEach(kc => {
+    const active = kc.reqs.every(req => diagSet.has(req));
+    html += `<div class="rounded-xl p-4" style="border:1px solid ${active?'rgba(239,68,68,.25)':'var(--border)'};background:${active?'rgba(239,68,68,.05)':'rgba(255,255,255,.01)'}">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <div class="w-2 h-2 rounded-full" style="background:${active?'#f87171':'#253040'}"></div>
+          <span class="font-semibold text-sm" style="color:${active?'#fca5a5':'#475569'}">${kc.label}</span>
+        </div>
+        <span class="mono text-[10px] px-2 py-0.5 rounded" style="background:${active?'rgba(239,68,68,.15)':'rgba(255,255,255,.04)'};border:1px solid ${active?'rgba(239,68,68,.3)':'var(--border)'};color:${active?'#f87171':'#334155'}">${active?'ACTIVA':'inactiva'}</span>
+      </div>
+      <div class="flex flex-wrap gap-2">`;
+    kc.reqs.forEach((req,i) => {
+      const det = diagSet.has(req);
+      const a = KB.amenazas.find(x => x.id===req);
+      html += `<div class="flex items-center gap-1.5">
+        <span class="mono text-[.67rem] px-2 py-1 rounded" style="background:${det?'rgba(52,211,153,.08)':'rgba(255,255,255,.03)'};border:1px solid ${det?'rgba(52,211,153,.25)':'var(--border)'};color:${det?'#6ee7b7':'#334155'}">${det?'✓ ':' '}${a?a.label:req}</span>
+        ${i<kc.reqs.length-1?'<span style="color:#253040">→</span>':''}
+      </div>`;
+    });
+    html += `</div></div>`;
+  });
+  html += '</div>';
+  el.innerHTML = html;
+}
+
+// ── Render: prolog ─────────────────────────────────────
+function renderProlog(results) {
+  const el = document.getElementById('prolog-content');
+  if (!results.length) { el.innerHTML = `<div class="empty-state h-full"><svg class="w-14 h-14" style="color:#1e2b3a" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg><div class="font-semibold" style="color:#334155">Selecciona síntomas para generar el código</div></div>`; return; }
+  const chains = detectKillChains(results);
+  let lines = [];
+  lines.push(`<span class="pl-comment">% === SESIÓN DE DIAGNÓSTICO — ${new Date().toLocaleTimeString()} ===</span>`);
+  lines.push(`<span class="pl-comment">% Síntomas activos: ${selected.size}</span>\n`);
+  lines.push(`<span class="pl-comment">% Paso 1 — assert de síntomas observados</span>`);
+  selected.forEach(s => lines.push(`<span class="pl-op">?-</span> assert(<span class="pl-sym">sintoma</span>(<span class="pl-atom">${s}</span>)).`));
+  lines.push(`\n<span class="pl-comment">% Paso 2 — consulta de diagnóstico</span>`);
+  lines.push(`<span class="pl-op">?-</span> analizar(Amenaza, Certeza, Severidad, Accion, Consejo).\n`);
+  lines.push(`<span class="pl-comment">% Resultados:</span>`);
+  results.forEach(r => {
+    lines.push(`\n<span class="pl-comment">% — ${r.label} —</span>`);
+    lines.push(`Amenaza   = <span class="pl-head">${r.id}</span>`);
+    lines.push(`Certeza   = <span class="pl-atom">${r.certeza}</span>  <span class="pl-comment">% ${Math.round(r.certeza*100)}%</span>`);
+    lines.push(`Severidad = <span class="pl-sym">${r.severidad}</span>`);
+  });
+  lines.push(`\n<span class="pl-comment">% Paso 3 — kill chains</span>`);
+  lines.push(`<span class="pl-op">?-</span> ataque_complejo(Tipo).`);
+  chains.length ? chains.forEach(kc => lines.push(`Tipo = <span class="pl-head">${kc.id}</span>  <span class="pl-comment">% ${kc.label}</span>`))
+                : lines.push(`<span class="pl-comment">% false</span>`);
+  el.innerHTML = `<div class="fade-up">
+    <div class="flex items-center justify-between mb-3">
+      <div class="mono text-xs uppercase tracking-wider" style="color:rgba(56,189,248,.5)">Sesión Prolog generada dinámicamente</div>
+      <button onclick="copyProlog()" class="mono text-[10px] px-3 py-1.5 rounded-lg transition-all" style="background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.2);color:#38bdf8">copiar</button>
+    </div>
+    <div class="prolog-code">${lines.join('\n')}</div>
+  </div>`;
+}
+
+// ── Update master ──────────────────────────────────────
+function update() {
+  const results = runInference(selected);
+  const chains  = detectKillChains(results);
+
+  document.getElementById('symptom-counter').textContent = `${selected.size} síntoma${selected.size!==1?'s':''}`;
+  document.getElementById('footer-stats').textContent = `${KB.meta.total_sintomas} síntomas · ${KB.meta.total_reglas} reglas · ${KB.meta.total_amenazas} amenazas`;
+
+  const sdot = document.getElementById('status-dot');
+  const stxt = document.getElementById('status-txt');
+  if (!results.length) {
+    sdot.style.background = '#334155'; stxt.style.color = '#475569'; stxt.textContent = 'En espera';
+  } else if (results.some(r=>r.severidad==='critico') || chains.length) {
+    sdot.style.background = '#f87171'; stxt.style.color = '#f87171';
+    sdot.classList.add('pulse');
+    stxt.textContent = `${results.length} amenaza${results.length>1?'s':''} ${chains.length?`· ${chains.length} kill chain`:''}`;
+  } else {
+    sdot.style.background = '#fbbf24'; stxt.style.color = '#fbbf24';
+    sdot.classList.remove('pulse');
+    stxt.textContent = `${results.length} amenaza${results.length>1?'s':''}`;
+  }
+
+  renderDiag(results);
+  renderTree(results);
+  renderKillChains(results);
+  renderProlog(results);
+  renderCatTabs();
+  renderSelectedBar();
+}
+
+// ── Interactions ───────────────────────────────────────
+function toggleChip(id) {
+  if (selected.has(id)) selected.delete(id); else selected.add(id);
+  renderChips();
+  update();
+}
+
+function selectCat(cat) {
+  currentCat = cat;
+  renderCatTabs();
+  renderChips();
+}
+
+function handleSearch(val) {
+  searchQ = val.trim();
+  document.getElementById('search-clear').classList.toggle('visible', searchQ.length > 0);
+  // Al buscar, mostrar todos los síntomas (no filtrar por categoría)
+  if (searchQ) currentCat = 'all';
+  renderCatTabs();
+  renderChips();
+}
+
+function clearSearch() {
+  document.getElementById('sym-search').value = '';
+  searchQ = '';
+  document.getElementById('search-clear').classList.remove('visible');
+  renderChips();
+}
+
+function clearAll() {
+  selected.clear(); searchQ = ''; currentCat = 'all';
+  document.getElementById('sym-search').value = '';
+  document.getElementById('search-clear').classList.remove('visible');
+  renderCatTabs(); renderChips(); update();
+}
+
+function loadScenario(name) {
+  clearAll();
+  (SCENARIOS[name]||[]).forEach(s => selected.add(s));
+  renderChips(); update(); switchTab('diag');
+}
+
+function switchTab(name) {
+  ['diag','tree','chain','prolog'].forEach(t => {
+    document.getElementById('panel-'+t).classList.toggle('hidden', t!==name);
+    document.getElementById('tab-'+t).classList.toggle('active', t===name);
+  });
+}
+
+function copyProlog() {
+  const code = document.querySelector('.prolog-code')?.innerText;
+  if (code) navigator.clipboard.writeText(code).then(() => {
+    const btn = event.target; btn.textContent = '✓ copiado';
+    setTimeout(() => btn.textContent = 'copiar', 1500);
+  });
+}
+
+// ── Init ───────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('nav-stats').textContent =
+    `seguridad.pl · ${KB.meta.total_sintomas} síntomas · ${KB.meta.total_reglas} reglas`;
+  renderCatTabs();
+  renderChips();
+  update();
+});
+</script>
+</body>
+</html>
